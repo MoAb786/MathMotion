@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "deploy": "astro build && npx --yes wrangler@latest deploy"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",

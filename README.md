@@ -40,6 +40,8 @@ Keyboard shortcuts (when the page or preview is focused):
 
 See [EXAMPLES.md](./EXAMPLES.md) for copy-paste equations and [SIMULATION_IDEAS.txt](./SIMULATION_IDEAS.txt) for longer-form visualization ideas extracted from the earlier electromagnetism project.
 
+For Cloudflare deployment instructions and pre-release checks, see [DEPLOY.md](./DEPLOY.md).
+
 ## Supported expression syntax
 
 | Category | Supported |
@@ -83,9 +85,11 @@ src/pages/index.astro     UI, styling, and controls
 src/scripts/expression.ts local parsing, validation, and numeric compilation
 src/scripts/studio.ts     canvas plotting, playback, and recording
 EXAMPLES.md               copy-paste equation gallery
+DEPLOY.md                 Cloudflare deployment and release checks
+wrangler.jsonc            static asset deployment configuration
 SIMULATION_IDEAS.txt      broader simulation concepts and design notes
 ```
 
 ## Current scope
 
-This is a browser-only 2D equation animator. It is not a numerical PDE solver, and presets are conceptual visualizations unless they explicitly solve a governing equation. Cloudflare static-hosting guidance and release checks are planned for a later milestone.
+This is a browser-only 2D equation animator. It is not a numerical PDE solver, and presets are conceptual visualizations unless they explicitly solve a governing equation. See [DEPLOY.md](./DEPLOY.md) for Cloudflare static-hosting guidance and release checks.

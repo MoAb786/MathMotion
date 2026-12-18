@@ -1,0 +1,8 @@
+{
+  // MathMotion is a fully static site: no Worker code, bindings, or secrets.
+  "name": "mathmotion",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "directory": "./dist"
+  }
+}
