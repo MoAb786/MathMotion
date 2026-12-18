@@ -25,6 +25,15 @@ htmlcov/
 # Manim Intermediate Renders & Caches
 media/
 
+# Astro / Node Build Artifacts
+node_modules/
+dist/
+.astro/
+
+# Local Review Artifacts
+outputs/
+UI_UX.webp
+
 # Temporary / Scratch Files
 *.tmp
 *.temp

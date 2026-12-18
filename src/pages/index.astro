@@ -7,69 +7,142 @@ const title = 'MathMotion — equations in motion';
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Turn equations into animated, presentation-ready visuals in your browser." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141618'/%3E%3Cpath d='M5 20c4-12 7 4 11-8s6 4 11-4' fill='none' stroke='%23eefa94' stroke-width='3'/%3E%3C/svg%3E" />
     <title>{title}</title>
   </head>
   <body>
     <main class="shell">
       <header><a class="brand" href="/">math<span>motion</span></a><span class="local">LOCAL · PRIVATE · FREE</span></header>
-      <section class="intro"><p class="eyebrow">MATH, MADE VISIBLE</p><h1>Give your equation<br/>a little <em>motion.</em></h1><p class="lede">Explore a formula as an animation. Start with a function of x and time, then shape it for your next lesson or presentation.</p></section>
+      <section class="intro">
+        <p class="eyebrow">MATH, MADE VISIBLE</p>
+        <h1>Give your equation<br/>a little <em>motion.</em></h1>
+        <p class="lede">Explore a formula as an animation. Start with a function of x and time, then shape it for your next lesson or presentation.</p>
+      </section>
       <section class="studio" aria-label="Equation animation studio">
-        <div class="controls"><label for="equation">EQUATION</label><div class="entry"><span>y =</span><input id="equation" value="sin(x - t)" autocomplete="off" spellcheck="false" /></div><div class="presets"><button data-eq="sin(x - t)">Traveling wave</button><button data-eq="sin(x) * cos(t)">Standing wave</button><button data-eq="cos(2*x + t)">Cosine wave</button></div><div class="sliders"><label for="speed">ANIMATION SPEED <output id="speed-value">1.0×</output></label><input id="speed" type="range" min="0.2" max="2" step="0.1" value="1"/><label for="zoom">HORIZONTAL RANGE <output id="zoom-value">±10</output></label><input id="zoom" type="range" min="4" max="16" step="1" value="10"/></div><p id="status" role="status">Animating y = sin(x − t)</p><button id="record" class="record">● &nbsp; Record video</button><p class="hint">Runs on your device. Video recording availability depends on browser support.</p></div>
-        <div class="visual"><div class="visual-top"><span>LIVE PREVIEW</span><span class="live"><i></i> LIVE</span></div><canvas id="plot" aria-label="Animated graph preview"></canvas><div class="axis-note">A changing function of position and time</div></div>
+        <div class="controls">
+          <label for="equation">EQUATION</label>
+          <div class="entry"><span>y =</span><input id="equation" value="sin(x - t)" autocomplete="off" spellcheck="false" aria-describedby="status" /></div>
+          <div class="presets" role="group" aria-label="Equation presets">
+            <button data-eq="sin(x - t)" aria-pressed="true">Traveling wave</button>
+            <button data-eq="sin(x) * cos(t)" aria-pressed="false">Standing wave</button>
+            <button data-eq="cos(2*x + t)" aria-pressed="false">Cosine wave</button>
+          </div>
+          <div class="sliders">
+            <label for="speed">ANIMATION SPEED <output id="speed-value">1.0×</output></label>
+            <input id="speed" type="range" min="0.2" max="2" step="0.1" value="1" />
+            <label for="zoom">HORIZONTAL RANGE <output id="zoom-value">±10</output></label>
+            <input id="zoom" type="range" min="4" max="16" step="1" value="10" />
+            <label for="time">TIME <output id="time-value">0.00 s</output></label>
+            <input id="time" type="range" min="0" max="20" step="0.01" value="0" />
+          </div>
+          <div class="transport">
+            <button id="play" class="transport-primary" aria-pressed="true">
+              <span id="play-icon" aria-hidden="true">Ⅱ</span><span id="play-text" aria-hidden="true">Pause</span><span class="sr-only" id="play-label">Animation playing</span>
+            </button>
+            <button id="reset">↺ Reset</button>
+          </div>
+          <p class="shortcut"><kbd>Space</kbd> play/pause · <kbd>R</kbd> reset · <kbd>←</kbd>/<kbd>→</kbd> step time when the preview is focused</p>
+          <p id="status" role="status" aria-live="polite" aria-atomic="true">Animating y = sin(x − t)</p>
+          <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="record" class="record" disabled aria-describedby="record-hint">● Record 5s clip</button>
+          <p class="hint" id="record-hint">Checking recording support…</p>
+        </div>
+        <div class="visual">
+          <div class="visual-top"><span>LIVE PREVIEW</span><span class="live" id="live-indicator" data-playing="true"><i aria-hidden="true"></i><span id="live-label">LIVE</span></span></div>
+          <canvas id="plot" tabindex="0" aria-label="Animated graph preview" aria-describedby="preview-help"></canvas>
+          <span id="preview-help" class="sr-only">Focus the preview, then press Space to play or pause, R to reset time, or the arrow keys to step time.</span>
+          <div class="axis-note">A changing function of position and time · loops at 20 s</div>
+        </div>
       </section>
       <footer><span>Built for curious minds.</span><span>MathMotion · early preview</span></footer>
     </main>
-    <script>
-      import 'mathlive';
-      import { ComputeEngine } from '@cortex-js/compute-engine';
-      const ce = new ComputeEngine();
-      const canvas = document.querySelector('#plot');
-      const ctx = canvas.getContext('2d');
-      const input = document.querySelector('#equation');
-      const status = document.querySelector('#status');
-      const speed = document.querySelector('#speed');
-      const zoom = document.querySelector('#zoom');
-      let fn = ce.parse('sin(x - t)').compile();
-      let equation = 'sin(x - t)';
-      let time = 0;
-      function parse() {
-        equation = input.value.trim();
-        try {
-          const expr = ce.parse(equation);
-          if (!expr.isValid) throw new Error('Check the equation syntax.');
-          fn = expr.compile();
-          status.textContent = `Animating y = ${equation.replaceAll('-', '−')}`;
-        } catch (error) { status.textContent = error.message || 'Could not read that equation.'; }
-      }
-      input.addEventListener('input', parse);
-      document.querySelectorAll('[data-eq]').forEach(button => button.addEventListener('click', () => { input.value = button.dataset.eq; parse(); }));
-      speed.addEventListener('input', () => document.querySelector('#speed-value').textContent = `${Number(speed.value).toFixed(1)}×`);
-      zoom.addEventListener('input', () => document.querySelector('#zoom-value').textContent = `±${zoom.value}`);
-      function frame(now) {
-        const dpr = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
-        if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) { canvas.width=w*dpr; canvas.height=h*dpr; }
-        ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
-        ctx.strokeStyle='#202b39'; ctx.lineWidth=1;
-        for(let x=0;x<w;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
-        for(let y=0;y<h;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
-        const mid=h/2, range=Number(zoom.value), scaleX=w/(2*range), scaleY=h*0.34;
-        ctx.strokeStyle='#556276'; ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(w,mid);ctx.stroke();
-        ctx.strokeStyle='#6ee7c2';ctx.lineWidth=3;ctx.beginPath();
-        for(let px=0;px<w;px++) { const x=(px-w/2)/scaleX; let y; try { y=Number(fn({x,t:time})); } catch { y=NaN; } if(!Number.isFinite(y)) {ctx.stroke();ctx.beginPath();continue;} const py=mid-y*scaleY; if(px===0)ctx.moveTo(px,py);else ctx.lineTo(px,py); }
-        ctx.stroke(); time += 0.016 * Number(speed.value); requestAnimationFrame(frame);
-      }
-      document.querySelector('#record').addEventListener('click', () => {
-        if (!canvas.captureStream || !window.MediaRecorder) { status.textContent='Video recording is not supported by this browser.'; return; }
-        const recorder=new MediaRecorder(canvas.captureStream(30)); const chunks=[];
-        recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-        recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mathmotion-animation.webm';a.click();URL.revokeObjectURL(a.href);document.querySelector('#record').textContent='●  Record video';};
-        recorder.start(); document.querySelector('#record').textContent='■  Stop and download'; status.textContent='Recording… click Stop and download when ready.';
-        document.querySelector('#record').onclick=()=>recorder.stop();
-      });
-      requestAnimationFrame(frame);
-    </script>
+    <script src="../scripts/studio.ts"></script>
     <style>
-      :global(*){box-sizing:border-box} :global(body){margin:0;background:#0b0e13;color:#eef2f4;font-family:Inter,ui-sans-serif,system-ui,sans-serif}.shell{max-width:1120px;margin:auto;padding:28px 36px 20px}header,footer,.visual-top,.sliders label{display:flex;justify-content:space-between;align-items:center}.brand{color:#f2f5f3;text-decoration:none;font-weight:750;font-size:19px;letter-spacing:-.7px}.brand span{color:#6ee7c2}.local,.eyebrow,.visual-top,.sliders label{font-size:10px;letter-spacing:1.5px;color:#7f8a99}.intro{padding:66px 0 38px;max-width:660px}.eyebrow{color:#6ee7c2;font-weight:700}.intro h1{font-size:clamp(42px,7vw,72px);line-height:.98;letter-spacing:-4px;margin:18px 0}.intro em{font-family:Georgia,serif;color:#6ee7c2;font-weight:400}.lede{color:#9ba6b3;line-height:1.65;max-width:530px}.studio{border:1px solid #27313c;background:#11161d;border-radius:14px;display:grid;grid-template-columns:330px 1fr;overflow:hidden;min-height:395px}.controls{padding:26px;border-right:1px solid #27313c}.controls>label,.sliders label{font-size:10px;letter-spacing:1.3px;color:#8b96a3}.entry{display:flex;gap:8px;align-items:center;margin-top:12px;background:#0c1015;border:1px solid #303b48;border-radius:7px;padding:11px;color:#6ee7c2}.entry input{background:transparent;border:0;outline:0;color:#eef2f4;font:16px ui-monospace,monospace;width:100%}.presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.presets button{background:#1a222c;border:1px solid #2a3541;color:#b9c3ce;border-radius:20px;padding:7px 9px;font-size:11px;cursor:pointer}.sliders{margin-top:30px}.sliders label{margin:20px 0 8px}.sliders output{color:#6ee7c2;letter-spacing:0}input[type=range]{width:100%;accent-color:#6ee7c2}.record{margin-top:18px;width:100%;padding:12px;background:#6ee7c2;border:0;border-radius:7px;font-weight:700;cursor:pointer}.hint{font-size:11px;color:#778391;line-height:1.5}.visual{padding:20px 22px;display:flex;flex-direction:column}.visual-top{font-size:10px;letter-spacing:1.2px;color:#8994a2}.live{color:#6ee7c2}.live i{display:inline-block;width:6px;height:6px;background:#6ee7c2;border-radius:50%;margin-right:5px}canvas{width:100%;height:300px;margin:auto 0}.axis-note{font-size:11px;color:#778391}#status{font-size:12px;color:#9ba6b3;min-height:18px}footer{padding-top:22px;color:#74808d;font-size:11px}@media(max-width:760px){.shell{padding:20px}.intro{padding:48px 0 28px}.intro h1{letter-spacing:-2px}.studio{grid-template-columns:1fr}.controls{border-right:0;border-bottom:1px solid #27313c}.visual{min-height:330px}}
+      :global(*){box-sizing:border-box}
+      :global(body){
+        margin:0;
+        background:#eef1ee;
+        color:#141618;
+        font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+        --paper:#eef1ee;
+        --panel:#f7f9f6;
+        --rail:#141618;
+        --ink:#141618;
+        --muted:#5d605e;
+        --soft:#73897a;
+        --line:#d3d8d1;
+        --accent:#eefa94;
+        --accent-ink:#242a1c;
+      }
+      :global(:focus-visible){outline:2px solid #141618;outline-offset:2px;box-shadow:0 0 0 4px #eefa94}
+      .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+      .shell{max-width:1120px;margin:auto;padding:28px 36px 24px}
+      header,footer,.visual-top,.sliders label{display:flex;justify-content:space-between;align-items:center}
+      header{padding-bottom:30px;border-bottom:1px solid #d3d8d1}
+      .brand{color:#141618;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:-.8px}
+      .brand span{color:#7b853e}
+      .local{font-size:10px;letter-spacing:1.6px;color:#5d605e;font-weight:650}
+      .intro{padding:54px 0 36px;max-width:680px}
+      .eyebrow{color:#4f5c45;font-weight:750;letter-spacing:2px;font-size:10px}
+      .intro h1{font-size:clamp(42px,7vw,72px);line-height:.98;letter-spacing:-4px;margin:18px 0}
+      .intro em{font-family:Georgia,serif;color:#4f5c45;font-weight:400;background:linear-gradient(transparent 62%,#eefa94 62%)}
+      .lede{color:#5d605e;line-height:1.65;max-width:540px}
+      .studio{border:1px solid #c9d1c9;background:var(--paper);border-radius:16px;display:grid;grid-template-columns:minmax(300px,330px) minmax(0,1fr);overflow:hidden;min-height:420px;box-shadow:0 24px 60px rgba(20,22,24,.09)}
+      .controls{padding:28px;background:var(--rail);color:#eef1ee;display:flex;flex-direction:column}
+      .controls>label,.sliders label{font-size:10px;letter-spacing:1.3px;color:#aeb8af}
+      .entry{display:flex;gap:8px;align-items:center;margin-top:12px;background:#272a29;border:1px solid #42493c;border-radius:9px;padding:12px;color:var(--accent);transition:border-color .15s,box-shadow .15s}
+      .entry:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(238,250,148,.14)}
+      .entry input{background:transparent;border:0;outline:0;color:#eef1ee;font:16px ui-monospace,monospace;width:100%;min-width:0}
+      .entry input:focus-visible{outline:0;box-shadow:none}
+      .presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+      .presets button,.transport button{background:#272a29;border:1px solid #42493c;color:#c9d1c9;border-radius:8px;padding:8px 10px;font-size:11px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+      .presets button{border-radius:20px}
+      .presets button:hover,.transport button:hover{background:#333833;border-color:#73897a;color:#eef1ee}
+      .presets button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+      .sliders{margin-top:26px}
+      .sliders label{margin:18px 0 7px}
+      .sliders output{color:var(--accent);letter-spacing:0;font-variant-numeric:tabular-nums}
+      input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+      .transport{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px}
+      .transport button{font-weight:750;font-size:12px;padding:12px 8px}
+      .transport-primary[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+      .transport-primary[aria-pressed=false]{background:#272a29;color:#eef1ee}
+      kbd{font:10px ui-monospace,monospace;background:#272a29;border:1px solid #42493c;border-radius:4px;padding:1px 4px;color:#c9d1c9}
+      .shortcut{margin:10px 0 0;font-size:10px;line-height:1.6;color:#9aa59c}
+      #status{font-size:12px;color:#c9d1c9;min-height:18px;margin:16px 0 0;line-height:1.5}
+      #status[data-state=error]{color:#ffd0d6}
+      input[aria-invalid=true]{box-shadow:inset 0 -1px 0 #ffd0d6}
+      .record{margin-top:20px;width:100%;padding:13px;background:var(--accent);border:0;border-radius:8px;color:var(--accent-ink);font-weight:750;cursor:pointer;transition:filter .15s}
+      .record:hover{filter:brightness(1.04)}
+      .record:disabled{background:#42493c;color:#aeb8af;cursor:not-allowed}
+      .hint{font-size:11px;color:#9aa59c;line-height:1.5;margin:9px 0 0}
+      .visual{padding:24px 26px;background:#2f3a32;color:#eef1ee;border-left:1px solid #42493c;display:flex;flex-direction:column;min-width:0}
+      .visual-top{font-size:10px;letter-spacing:1.2px;color:#d3d8d1}
+      .live{color:var(--accent);display:inline-flex;align-items:center;gap:6px;font-weight:700}
+      .live i{display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%}
+      .live[data-playing=false]{color:#8a978e}
+      canvas{width:100%;height:clamp(250px,32vw,310px);margin:auto 0;border:1px solid #4a574d;border-radius:10px;background:#252d27}
+      canvas:focus-visible{outline-offset:-3px}
+      .axis-note{font-size:11px;color:#9aa59c;margin-top:8px}
+      footer{padding-top:24px;color:#5d605e;font-size:11px}
+      @media(max-width:900px){
+        .shell{padding:24px}
+        .intro{padding:46px 0 30px}
+        .studio{grid-template-columns:1fr}
+        .controls{border-right:0;border-bottom:1px solid #42493c}
+        .visual{border-left:0;border-top:1px solid #42493c;min-height:360px}
+      }
+      @media(max-width:560px){
+        .shell{padding:16px}
+        header{gap:8px;align-items:flex-start;flex-direction:column}
+        .local{font-size:9px}
+        .intro{padding:36px 0 24px}
+        .intro h1{letter-spacing:-2px}
+        .controls{padding:20px}
+        .visual{padding:16px;min-height:310px}
+        .shortcut{line-height:1.8}
+        footer{gap:10px;flex-wrap:wrap}
+      }
     </style>
   </body>
 </html>

@@ -1,0 +1,28 @@
+MathMotion reusable simulation ideas extracted from the existing EM project
+
+1. Traveling wave
+Equation: y(x,t) = A exp(-((x - v t)/s)^2) or y(x,t) = sin(kx - wt)
+Animate time t; show peak/phase moving along x. Parameters: amplitude A, speed v, width s, wave number k, angular frequency w.
+Source concept: wave_equation_fixed.py. It uses a Gaussian pulse whose center translates at u*t.
+
+2. Standing wave
+Equation: y(x,t) = A sin(kx) cos(wt)
+Animate time; nodes remain fixed while antinodes oscillate. This is a useful extension inspired by wave superposition and the current generic graph preview.
+
+3. Rotating phasor
+Equation: z(t) = A exp(i(wt + phi)); displayed real projection y(t)=A cos(wt+phi).
+Animate the vector angle and connect its projection to the waveform. Parameters: amplitude A, frequency w, phase phi.
+Source concept: phasor_fixed.py.
+
+4. Orthogonal electromagnetic plane wave
+E(z,t)=E0 cos(wt-beta*z) xhat; H(z,t)=H0 cos(wt-beta*z) yhat.
+Show transverse field directions and propagation along +z, with E cross H orientation. Keep quantitative impedance scaling explicit (E0/H0=eta); the existing animation sets equal amplitudes and is conceptual.
+Source concept: em_wave_fixed.py.
+
+5. Retarded-time / finite signal delay
+ t' = t - R/u; delay tau=R/u.
+Animate a source pulse traveling to an observation point; show source and observer clocks and arrival time. A 2D circle is a cross-section of a spherical wavefront, not a full 3D wavefront.
+Source concept: retarded_potential_fixed.py.
+
+Product design lesson
+A formula alone does not specify an animation. Ask which variable is time, parameter values, plotted range, initial/boundary conditions when applicable, and the desired visual type. Keep each preset labelled as a conceptual visualization unless it actually solves the governing physics numerically.
