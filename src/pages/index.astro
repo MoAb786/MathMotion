@@ -1,0 +1,75 @@
+---
+const title = 'MathMotion — equations in motion';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Turn equations into animated, presentation-ready visuals in your browser." />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header><a class="brand" href="/">math<span>motion</span></a><span class="local">LOCAL · PRIVATE · FREE</span></header>
+      <section class="intro"><p class="eyebrow">MATH, MADE VISIBLE</p><h1>Give your equation<br/>a little <em>motion.</em></h1><p class="lede">Explore a formula as an animation. Start with a function of x and time, then shape it for your next lesson or presentation.</p></section>
+      <section class="studio" aria-label="Equation animation studio">
+        <div class="controls"><label for="equation">EQUATION</label><div class="entry"><span>y =</span><input id="equation" value="sin(x - t)" autocomplete="off" spellcheck="false" /></div><div class="presets"><button data-eq="sin(x - t)">Traveling wave</button><button data-eq="sin(x) * cos(t)">Standing wave</button><button data-eq="cos(2*x + t)">Cosine wave</button></div><div class="sliders"><label for="speed">ANIMATION SPEED <output id="speed-value">1.0×</output></label><input id="speed" type="range" min="0.2" max="2" step="0.1" value="1"/><label for="zoom">HORIZONTAL RANGE <output id="zoom-value">±10</output></label><input id="zoom" type="range" min="4" max="16" step="1" value="10"/></div><p id="status" role="status">Animating y = sin(x − t)</p><button id="record" class="record">● &nbsp; Record video</button><p class="hint">Runs on your device. Video recording availability depends on browser support.</p></div>
+        <div class="visual"><div class="visual-top"><span>LIVE PREVIEW</span><span class="live"><i></i> LIVE</span></div><canvas id="plot" aria-label="Animated graph preview"></canvas><div class="axis-note">A changing function of position and time</div></div>
+      </section>
+      <footer><span>Built for curious minds.</span><span>MathMotion · early preview</span></footer>
+    </main>
+    <script>
+      import 'mathlive';
+      import { ComputeEngine } from '@cortex-js/compute-engine';
+      const ce = new ComputeEngine();
+      const canvas = document.querySelector('#plot');
+      const ctx = canvas.getContext('2d');
+      const input = document.querySelector('#equation');
+      const status = document.querySelector('#status');
+      const speed = document.querySelector('#speed');
+      const zoom = document.querySelector('#zoom');
+      let fn = ce.parse('sin(x - t)').compile();
+      let equation = 'sin(x - t)';
+      let time = 0;
+      function parse() {
+        equation = input.value.trim();
+        try {
+          const expr = ce.parse(equation);
+          if (!expr.isValid) throw new Error('Check the equation syntax.');
+          fn = expr.compile();
+          status.textContent = `Animating y = ${equation.replaceAll('-', '−')}`;
+        } catch (error) { status.textContent = error.message || 'Could not read that equation.'; }
+      }
+      input.addEventListener('input', parse);
+      document.querySelectorAll('[data-eq]').forEach(button => button.addEventListener('click', () => { input.value = button.dataset.eq; parse(); }));
+      speed.addEventListener('input', () => document.querySelector('#speed-value').textContent = `${Number(speed.value).toFixed(1)}×`);
+      zoom.addEventListener('input', () => document.querySelector('#zoom-value').textContent = `±${zoom.value}`);
+      function frame(now) {
+        const dpr = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
+        if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) { canvas.width=w*dpr; canvas.height=h*dpr; }
+        ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+        ctx.strokeStyle='#202b39'; ctx.lineWidth=1;
+        for(let x=0;x<w;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+        for(let y=0;y<h;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+        const mid=h/2, range=Number(zoom.value), scaleX=w/(2*range), scaleY=h*0.34;
+        ctx.strokeStyle='#556276'; ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(w,mid);ctx.stroke();
+        ctx.strokeStyle='#6ee7c2';ctx.lineWidth=3;ctx.beginPath();
+        for(let px=0;px<w;px++) { const x=(px-w/2)/scaleX; let y; try { y=Number(fn({x,t:time})); } catch { y=NaN; } if(!Number.isFinite(y)) {ctx.stroke();ctx.beginPath();continue;} const py=mid-y*scaleY; if(px===0)ctx.moveTo(px,py);else ctx.lineTo(px,py); }
+        ctx.stroke(); time += 0.016 * Number(speed.value); requestAnimationFrame(frame);
+      }
+      document.querySelector('#record').addEventListener('click', () => {
+        if (!canvas.captureStream || !window.MediaRecorder) { status.textContent='Video recording is not supported by this browser.'; return; }
+        const recorder=new MediaRecorder(canvas.captureStream(30)); const chunks=[];
+        recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+        recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mathmotion-animation.webm';a.click();URL.revokeObjectURL(a.href);document.querySelector('#record').textContent='●  Record video';};
+        recorder.start(); document.querySelector('#record').textContent='■  Stop and download'; status.textContent='Recording… click Stop and download when ready.';
+        document.querySelector('#record').onclick=()=>recorder.stop();
+      });
+      requestAnimationFrame(frame);
+    </script>
+    <style>
+      :global(*){box-sizing:border-box} :global(body){margin:0;background:#0b0e13;color:#eef2f4;font-family:Inter,ui-sans-serif,system-ui,sans-serif}.shell{max-width:1120px;margin:auto;padding:28px 36px 20px}header,footer,.visual-top,.sliders label{display:flex;justify-content:space-between;align-items:center}.brand{color:#f2f5f3;text-decoration:none;font-weight:750;font-size:19px;letter-spacing:-.7px}.brand span{color:#6ee7c2}.local,.eyebrow,.visual-top,.sliders label{font-size:10px;letter-spacing:1.5px;color:#7f8a99}.intro{padding:66px 0 38px;max-width:660px}.eyebrow{color:#6ee7c2;font-weight:700}.intro h1{font-size:clamp(42px,7vw,72px);line-height:.98;letter-spacing:-4px;margin:18px 0}.intro em{font-family:Georgia,serif;color:#6ee7c2;font-weight:400}.lede{color:#9ba6b3;line-height:1.65;max-width:530px}.studio{border:1px solid #27313c;background:#11161d;border-radius:14px;display:grid;grid-template-columns:330px 1fr;overflow:hidden;min-height:395px}.controls{padding:26px;border-right:1px solid #27313c}.controls>label,.sliders label{font-size:10px;letter-spacing:1.3px;color:#8b96a3}.entry{display:flex;gap:8px;align-items:center;margin-top:12px;background:#0c1015;border:1px solid #303b48;border-radius:7px;padding:11px;color:#6ee7c2}.entry input{background:transparent;border:0;outline:0;color:#eef2f4;font:16px ui-monospace,monospace;width:100%}.presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.presets button{background:#1a222c;border:1px solid #2a3541;color:#b9c3ce;border-radius:20px;padding:7px 9px;font-size:11px;cursor:pointer}.sliders{margin-top:30px}.sliders label{margin:20px 0 8px}.sliders output{color:#6ee7c2;letter-spacing:0}input[type=range]{width:100%;accent-color:#6ee7c2}.record{margin-top:18px;width:100%;padding:12px;background:#6ee7c2;border:0;border-radius:7px;font-weight:700;cursor:pointer}.hint{font-size:11px;color:#778391;line-height:1.5}.visual{padding:20px 22px;display:flex;flex-direction:column}.visual-top{font-size:10px;letter-spacing:1.2px;color:#8994a2}.live{color:#6ee7c2}.live i{display:inline-block;width:6px;height:6px;background:#6ee7c2;border-radius:50%;margin-right:5px}canvas{width:100%;height:300px;margin:auto 0}.axis-note{font-size:11px;color:#778391}#status{font-size:12px;color:#9ba6b3;min-height:18px}footer{padding-top:22px;color:#74808d;font-size:11px}@media(max-width:760px){.shell{padding:20px}.intro{padding:48px 0 28px}.intro h1{letter-spacing:-2px}.studio{grid-template-columns:1fr}.controls{border-right:0;border-bottom:1px solid #27313c}.visual{min-height:330px}}
+    </style>
+  </body>
+</html>
